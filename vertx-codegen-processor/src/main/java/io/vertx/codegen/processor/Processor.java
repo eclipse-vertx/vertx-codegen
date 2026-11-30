@@ -37,11 +37,10 @@ public class Processor extends AbstractProcessor {
 
   private static final String JSON_MAPPERS_PROPERTIES_PATH = "META-INF/vertx/json-mappers.properties";
 
-  /**
-   * Converts the line endings of generated files to the local OS' line endings, so regenerated
-   * files don't show up as modified in Git diffs and IDEs. No-op when the separator is LF.
-   */
-  private static final UnaryOperator<String> CONVERT_TO_LOCAL_LINE_SEPARATOR = localLineSeparatorConverter();
+  // Converts the line endings of generated files to the local OS' line endings
+  // so regenerated files don't show up as modified in Git diffs and IDEs
+  private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\r\\n|\\r|\\n");
+  private static final UnaryOperator<String> CONVERT_TO_LOCAL_LINE_SEPARATOR = content -> LINE_BREAK_PATTERN.matcher(content).replaceAll(System.lineSeparator());
 
   private File outputDirectory;
   private List<? extends Generator<?>> codeGenerators;
@@ -347,13 +346,6 @@ public class Processor extends AbstractProcessor {
       }
     }
     return true;
-  }
-
-  private static UnaryOperator<String> localLineSeparatorConverter() {
-    if ("\n".equals(System.lineSeparator())) {
-      return UnaryOperator.identity();
-    }
-    return content -> content.replaceAll("\n", System.lineSeparator());
   }
 
   private void reportGenException(GenException e) {
