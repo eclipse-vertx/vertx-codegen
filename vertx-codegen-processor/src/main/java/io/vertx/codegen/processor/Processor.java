@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -35,6 +36,13 @@ import java.util.stream.Stream;
 public class Processor extends AbstractProcessor {
 
   private static final String JSON_MAPPERS_PROPERTIES_PATH = "META-INF/vertx/json-mappers.properties";
+
+  /**
+   * Converts the line endings of generated files to the local OS' line endings, so regenerated
+   * files don't show up as modified in Git diffs and IDEs. No-op when the separator is LF.
+   */
+  private static final UnaryOperator<String> CONVERT_TO_LOCAL_LINE_SEPARATOR = localLineSeparatorConverter();
+
   private File outputDirectory;
   private List<? extends Generator<?>> codeGenerators;
   private Map<String, GeneratedFile> generatedResources = new HashMap<>();
@@ -281,7 +289,7 @@ public class Processor extends AbstractProcessor {
         generatedClasses.values().forEach(generated -> {
           try {
             String content = generated.generate();
-            content = convertToLocalLineSeparator(content);
+            content = CONVERT_TO_LOCAL_LINE_SEPARATOR.apply(content);
             if (content.length() > 0) {
               JavaFileObject target = processingEnv.getFiler().createSourceFile(generated.uri);
               try (Writer writer = target.openWriter()) {
@@ -302,7 +310,7 @@ public class Processor extends AbstractProcessor {
       for (GeneratedFile generated : generatedResources.values()) {
         try {
           String content = generated.generate();
-          content = convertToLocalLineSeparator(content);
+          content = CONVERT_TO_LOCAL_LINE_SEPARATOR.apply(content);
           if (generated.uri.startsWith("/")) {
             File f = new File(generated.uri);
             f.getParentFile().mkdirs();
@@ -341,18 +349,11 @@ public class Processor extends AbstractProcessor {
     return true;
   }
 
-  /**
-   * Convert the line endings to the local OS' line endings.
-   * <p>
-   * This will allow on Windows systems for Git to check in and check out the contents by default with OS specific CRLF,
-   * and also any re-generation of sources will use CRLF in those line endings.
-   */
-  private static String convertToLocalLineSeparator(String content) {
-    String lineSeparator = System.lineSeparator();
-    if (!lineSeparator.equals("\n")) {
-      content = content.replaceAll("\n", lineSeparator);
+  private static UnaryOperator<String> localLineSeparatorConverter() {
+    if ("\n".equals(System.lineSeparator())) {
+      return UnaryOperator.identity();
     }
-    return content;
+    return content -> content.replaceAll("\n", System.lineSeparator());
   }
 
   private void reportGenException(GenException e) {
