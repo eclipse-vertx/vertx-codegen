@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -156,6 +157,23 @@ public class CodeGeneratorTest {
     expected.add("io.vertx.test.codegen.testmodule.modulescoped.ModuleScopedApi");
     expected.add("io.vertx.test.codegen.testmodule.modulescoped.sub.ModuleScopedSubApi");
     assertEquals(expected, result);
+  }
+
+  @Test
+  public void testSystemLineSeparator() throws Exception {
+    Compiler compiler = new Compiler(new Processor());
+    compiler.setClassOutput(assertMkDirs(new File(testDir, "classes")));
+    compiler.setSourceOutput(assertMkDirs(new File(testDir, "sources")));
+    compiler.addOption("-Acodegen.generators=testgen2");
+    assertTrue(compiler.compile(VertxGenClass1.class));
+    File f = new File(testDir, "sources/testgen2/incremental_class.java".replace('/', File.separatorChar));
+    assertTrue(f.isFile());
+    String content = new String(Files.readAllBytes(f.toPath()));
+    // Verify the generated file line endings are in line with the system line separator
+    assertTrue(content.contains(System.lineSeparator()));
+    String remainder = content.replace(System.lineSeparator(), "");
+    assertFalse(remainder.contains("\n"));
+    assertFalse(remainder.contains("\r"));
   }
 
   @Test
